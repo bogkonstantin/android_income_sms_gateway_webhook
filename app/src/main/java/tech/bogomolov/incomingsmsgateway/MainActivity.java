@@ -47,6 +47,12 @@ public class MainActivity extends AppCompatActivity {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) {
             permissions.add(Manifest.permission.RECEIVE_SMS);
         }
+        // Fallback ContentObserver on content://sms needs READ_SMS so restricted
+        // OTP SMS whose SMS_RECEIVED broadcast is withheld on Android 17 are
+        // still forwarded. Best-effort: RECEIVE_SMS remains usable without it.
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
+            permissions.add(Manifest.permission.READ_SMS);
+        }
         // Android 13+ gates the foreground-service "F" indicator behind a runtime
         // permission. Without it the service still runs and forwards SMS, but the
         // persistent notification never shows (issue #77). Treated as best-effort:
@@ -217,6 +223,11 @@ public class MainActivity extends AppCompatActivity {
 
         if (!this.isServiceRunning()) {
             this.startService();
+        } else if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS)
+                == PackageManager.PERMISSION_GRANTED) {
+            Intent intent = new Intent(this, SmsReceiverService.class);
+            intent.setAction(SmsReceiverService.ACTION_ENSURE_SMS_OBSERVER);
+            startService(intent);
         }
     }
 
