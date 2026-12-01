@@ -26,6 +26,11 @@ public class SmsReceiverService extends Service {
     public static final String ACTION_RESCHEDULE_HEARTBEAT =
             "tech.bogomolov.incomingsmsgateway.RESCHEDULE_HEARTBEAT";
 
+    // Sent by MainActivity once READ_SMS is granted so an already-running
+    // service registers the inbox ContentObserver without an app restart.
+    public static final String ACTION_ENSURE_SMS_OBSERVER =
+            "tech.bogomolov.incomingsmsgateway.ENSURE_SMS_OBSERVER";
+
     // The heartbeat runs on its own thread: hosting it in this foreground service
     // (rather than WorkManager, whose periodic minimum is 15 min) is what lets the
     // ping survive Doze at sub-15-min intervals, since a foreground service keeps
@@ -33,6 +38,7 @@ public class SmsReceiverService extends Service {
     private HandlerThread heartbeatThread;
     private Handler heartbeatHandler;
     private Runnable heartbeatRunnable;
+    private SmsInboxObserver inboxObserver;
 
     @Override
     public void onCreate() {
@@ -63,12 +69,17 @@ public class SmsReceiverService extends Service {
         }
 
         startHeartbeat();
+        inboxObserver = new SmsInboxObserver(this);
+        inboxObserver.ensureRegistered();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_RESCHEDULE_HEARTBEAT.equals(intent.getAction())) {
             startHeartbeat();
+        }
+        if (inboxObserver != null) {
+            inboxObserver.ensureRegistered();
         }
         return START_STICKY;
     }
@@ -78,6 +89,10 @@ public class SmsReceiverService extends Service {
         super.onDestroy();
 
         stopHeartbeat();
+        if (inboxObserver != null) {
+            inboxObserver.unregister();
+            inboxObserver = null;
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             stopForeground(true);

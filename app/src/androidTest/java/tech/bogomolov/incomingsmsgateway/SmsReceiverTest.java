@@ -171,6 +171,25 @@ public class SmsReceiverTest {
                 );
     }
 
+    @Test
+    public void testDispatchMatchingConfigsForInboxFallback() {
+        this.setFilterConfig(appContext.getString(R.string.asterisk), "OTP");
+        SmsBroadcastReceiver.WebHookDispatcher dispatcher =
+                Mockito.mock(SmsBroadcastReceiver.WebHookDispatcher.class);
+
+        SmsBroadcastReceiver.dispatchMatchingConfigs(
+                appContext, "AX-IDFCFB-S", 0, "<#> 123456 is the OTP", 1700000000000L, dispatcher);
+
+        Mockito.verify(dispatcher, Mockito.times(1))
+                .dispatch(
+                        Mockito.any(ForwardingConfig.class),
+                        Mockito.eq("AX-IDFCFB-S"),
+                        Mockito.eq("undetected"),
+                        Mockito.eq("<#> 123456 is the OTP"),
+                        Mockito.eq(1700000000000L)
+                );
+    }
+
     private void setPhoneConfig(Context context, String phone) {
         SharedPreferences.Editor editor = this.getEditor();
         editor.putString(phone, "test");

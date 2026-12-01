@@ -39,9 +39,13 @@ public class MainActivityTest {
 
     private static String[] permissionsToGrant() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            return new String[]{Manifest.permission.RECEIVE_SMS, Manifest.permission.POST_NOTIFICATIONS};
+            return new String[]{
+                    Manifest.permission.RECEIVE_SMS,
+                    Manifest.permission.READ_SMS,
+                    Manifest.permission.POST_NOTIFICATIONS
+            };
         }
-        return new String[]{Manifest.permission.RECEIVE_SMS};
+        return new String[]{Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS};
     }
 
     @Before

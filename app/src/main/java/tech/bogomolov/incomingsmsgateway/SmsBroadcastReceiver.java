@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.telephony.SmsMessage;
 import android.util.Log;
 
@@ -15,6 +16,11 @@ import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
 public class SmsBroadcastReceiver extends BroadcastReceiver {
+
+    interface WebHookDispatcher {
+        void dispatch(ForwardingConfig config, String sender, String slotName,
+                      String content, long timeStamp);
+    }
 
     private Context context;
 
@@ -39,13 +45,37 @@ public class SmsBroadcastReceiver extends BroadcastReceiver {
             content.append(messages[i].getDisplayMessageBody());
         }
 
-        ArrayList<ForwardingConfig> configs = ForwardingConfig.getAll(context);
-        String asterisk = context.getString(R.string.asterisk);
-
         String sender = messages[0].getOriginatingAddress();
         if (sender == null) {
             return;
         }
+
+        String body = content.toString();
+        SmsDeduplicator.getDefault().record(sender, body, SystemClock.elapsedRealtime());
+
+        int slotId = this.detectSim(bundle) + 1;
+        if (slotId < 0) {
+            slotId = 0;
+        }
+
+        dispatchMatchingConfigs(
+                context, sender, slotId, body, messages[0].getTimestampMillis(), this::callWebHook);
+    }
+
+    static void dispatchFromInbox(Context context, String sender, int slotId,
+                                  String content, long timeStamp) {
+        dispatchMatchingConfigs(
+                context, sender, slotId, content, timeStamp,
+                (config, s, slotName, body, ts) ->
+                        enqueueWebHook(context, config, s, slotName, body, ts));
+    }
+
+    static void dispatchMatchingConfigs(Context context, String sender, int slotId,
+                                        String content, long timeStamp,
+                                        WebHookDispatcher dispatcher) {
+        ArrayList<ForwardingConfig> configs = ForwardingConfig.getAll(context);
+        String asterisk = context.getString(R.string.asterisk);
+        String slotName = slotId > 0 ? "sim" + slotId : "undetected";
 
         for (ForwardingConfig config : configs) {
             if (!matchesSender(config, sender, asterisk)) {
@@ -56,31 +86,25 @@ public class SmsBroadcastReceiver extends BroadcastReceiver {
                 continue;
             }
 
-            if (!matchesFilter(config.getSmsFilter(), content.toString())) {
+            if (!matchesFilter(config.getSmsFilter(), content)) {
                 continue;
-            }
-
-            int slotId = this.detectSim(bundle) + 1;
-            String slotName = "undetected";
-            if (slotId < 0) {
-                slotId = 0;
             }
 
             if (config.getSimSlot() > 0 && config.getSimSlot() != slotId) {
                 continue;
             }
 
-            if (slotId > 0) {
-                slotName = "sim" + slotId;
-            }
-
-            this.callWebHook(config, sender, slotName, content.toString(), messages[0].getTimestampMillis());
+            dispatcher.dispatch(config, sender, slotName, content, timeStamp);
         }
     }
 
     protected void callWebHook(ForwardingConfig config, String sender, String slotName,
                                String content, long timeStamp) {
+        enqueueWebHook(this.context, config, sender, slotName, content, timeStamp);
+    }
 
+    static void enqueueWebHook(Context context, ForwardingConfig config, String sender,
+                               String slotName, String content, long timeStamp) {
         String message = config.prepareMessage(sender, content, slotName, timeStamp);
 
         Data data = new Data.Builder()
@@ -96,7 +120,7 @@ public class SmsBroadcastReceiver extends BroadcastReceiver {
                 .putBoolean(RequestWorker.DATA_LOCAL_MODE, config.getLocalMode())
                 .build();
 
-        RequestWorker.enqueue(this.context, data);
+        RequestWorker.enqueue(context, data);
     }
 
     // Per-config sender match. The asterisk wildcard always means "any sender"
