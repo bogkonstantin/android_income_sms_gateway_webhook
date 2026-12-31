@@ -201,7 +201,7 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     // Validates the form and returns the entered settings, or null (with an inline
-    // error set) when invalid. URL/interval are only enforced when the heartbeat is
+    // error set) when invalid. URL and minimum interval are only enforced when the heartbeat is
     // enabled, so a user can clear the toggle without filling a valid URL first.
     private HeartbeatSettings readSettings() {
         final SwitchCompat enabledCheckbox = findViewById(R.id.input_heartbeat_enabled);
@@ -212,7 +212,13 @@ public class SettingsActivity extends AppCompatActivity {
 
         final EditText intervalInput = findViewById(R.id.input_heartbeat_interval);
         String intervalText = intervalInput.getText().toString().trim();
-        int interval = intervalText.isEmpty() ? 0 : Integer.parseInt(intervalText);
+        int interval;
+        try {
+            interval = intervalText.isEmpty() ? 0 : Integer.parseInt(intervalText);
+        } catch (NumberFormatException e) {
+            intervalInput.setError(getString(R.string.error_wrong_interval));
+            return null;
+        }
 
         if (enabled) {
             if (TextUtils.isEmpty(url)) {
