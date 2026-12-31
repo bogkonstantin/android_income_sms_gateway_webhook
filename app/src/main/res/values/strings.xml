@@ -54,7 +54,7 @@
     <string name="label_heartbeat_url">Heartbeat URL</string>
     <string name="label_heartbeat_interval">Interval (minutes)</string>
     <string name="heartbeat_interval_recommendation">Lower values detect failures sooner but use more battery and data.</string>
-    <string name="error_wrong_interval">Should be at least 1</string>
+    <string name="error_wrong_interval">Enter a whole number from 1 to 2147483647</string>
     <string name="heartbeat_saved_toast">Settings saved</string>
     <string name="menu_retry_failed">Retry %d failed</string>
     <string name="retry_failed_toast">Re-sending %d failed message(s)</string>

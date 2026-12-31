@@ -54,7 +54,7 @@
     <string name="label_heartbeat_url">URL контрольного сигнала</string>
     <string name="label_heartbeat_interval">Интервал (минуты)</string>
     <string name="heartbeat_interval_recommendation">Меньшие значения быстрее выявляют сбои, но больше расходуют батарею и трафик.</string>
-    <string name="error_wrong_interval">Должно быть не менее 1</string>
+    <string name="error_wrong_interval">Введите целое число от 1 до 2147483647</string>
     <string name="heartbeat_saved_toast">Настройки сохранены</string>
     <string name="menu_retry_failed">Повторить %d неудавшихся</string>
     <string name="retry_failed_toast">Повторная отправка %d неудавшихся сообщений</string>
